@@ -181,6 +181,23 @@
       </div>
 
       <div class="d-sec">
+        <h3>SUIVI LIVRAISON</h3>
+        <label class="field"><span>TRANSPORTEUR</span>
+          <input id="dCarrier" maxlength="60" placeholder="Ex. Chronopost Maroc" value="${esc(o.carrier)}">
+        </label>
+        <label class="field"><span>NUMÉRO DE SUIVI</span>
+          <input id="dTracking" maxlength="60" placeholder="Ex. MA123456789" value="${esc(o.trackingNo)}">
+        </label>
+        <label class="field"><span>LIVRAISON ESTIMÉE</span>
+          <input id="dEta" type="date" value="${esc(o.eta)}">
+        </label>
+        <div data-order="${esc(o.id)}">
+          <button class="btn-solid acid" type="button" data-save-tracking="1">ENREGISTRER LE SUIVI</button>
+        </div>
+        <p class="d-hint">Le client voit ces infos sur la page SUIVI avec son n° de commande et son téléphone.</p>
+      </div>
+
+      <div class="d-sec">
         <h3>ACTIONS</h3>
         <div class="d-actions" data-order="${esc(o.id)}">
           ${actions}
@@ -215,6 +232,28 @@
         banner('Mise à jour impossible. Réessaie.');
         buttons.forEach(b => { b.disabled = false; });
       }
+    } finally {
+      state.busy = false;
+    }
+  }
+
+  async function saveTracking(orderId) {
+    if (state.busy) return;
+    state.busy = true;
+    try {
+      await api('/' + orderId, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          carrier: $('#dCarrier').value.trim(),
+          trackingNo: $('#dTracking').value.trim(),
+          eta: $('#dEta').value,
+        }),
+      });
+      toast('Suivi enregistré.');
+      await load();
+      if (orderById(orderId)) openDrawer(orderId);
+    } catch (err) {
+      if (err.message !== 'unauthorized') banner('Enregistrement du suivi impossible. Réessaie.');
     } finally {
       state.busy = false;
     }
@@ -285,6 +324,12 @@
     if (del) {
       const wrap = del.closest('[data-order]');
       deleteOrder(wrap.dataset.order);
+      return;
+    }
+    const save = e.target.closest('[data-save-tracking]');
+    if (save) {
+      const wrap = save.closest('[data-order]');
+      saveTracking(wrap.dataset.order);
     }
   });
 

@@ -577,6 +577,7 @@
     $('#coPayLabel').textContent = pay === 'cod' ? 'À LA LIVRAISON' : 'CARTE (DÉMO)';
     $('#coSuccessTotal').textContent = money(total);
     $('#coDemoNote').hidden = !demo;
+    $('#coTrack').href = 'suivi/index.html?ref=' + encodeURIComponent(orderNo);
 
     $('#coShell').hidden = true;
     $('#coSuccess').hidden = false;

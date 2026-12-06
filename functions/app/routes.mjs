@@ -107,6 +107,9 @@ export function application({ db, BackendError, env, requireUser }) {
       payMethod: row.pay_method,
       total: row.total,
       status: row.status,
+      carrier: row.carrier || '',
+      trackingNo: row.tracking_no || '',
+      eta: row.eta || '',
       createdAt: row.created_at,
       updatedAt: row.updated_at || null,
     };
@@ -194,7 +197,7 @@ export function application({ db, BackendError, env, requireUser }) {
     const status = STATUSES.includes(params.get('status')) ? params.get('status') : null;
 
     const listQuery = db.from('orders')
-      .select('id,ref,customer_name,phone,email,city,address,note,items,subtotal,discount,promo,ship_method,ship_cost,pay_method,total,status,created_at,updated_at')
+      .select('id,ref,customer_name,phone,email,city,address,note,items,subtotal,discount,promo,ship_method,ship_cost,pay_method,total,status,carrier,tracking_no,eta,created_at,updated_at')
       .order('created_at', { ascending: false })
       .limit(200);
     const list = rows(await (status ? listQuery.eq('status', status) : listQuery));
@@ -223,16 +226,77 @@ export function application({ db, BackendError, env, requireUser }) {
     const request = ctx.request;
     if (!UUID_RE.test(id)) fail('not_found', 404);
     const body = await jsonBody(request);
-    if (!STATUSES.includes(body?.status)) fail('invalid_input', 400);
+
+    const patch = {};
+    const optional = (value, max) => {
+      if (value === undefined) return undefined;
+      if (value === null || value === '') return null;
+      const v = text(value, 1, max);
+      if (!v) fail('invalid_input', 400);
+      return v;
+    };
+
+    if (body?.status !== undefined) {
+      if (!STATUSES.includes(body.status)) fail('invalid_input', 400);
+      patch.status = body.status;
+    }
+    const carrier = optional(body?.carrier, 60);
+    if (carrier !== undefined) patch.carrier = carrier;
+    const trackingNo = optional(body?.trackingNo, 60);
+    if (trackingNo !== undefined) patch.tracking_no = trackingNo;
+    if (body?.eta !== undefined) {
+      if (body.eta === null || body.eta === '') {
+        patch.eta = null;
+      } else {
+        const value = typeof body.eta === 'string' ? body.eta.trim() : '';
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value))) fail('invalid_input', 400);
+        patch.eta = value;
+      }
+    }
+    if (!Object.keys(patch).length) fail('invalid_input', 400);
+    patch.updated_at = new Date().toISOString();
 
     const updated = await db.from('orders')
-      .update({ status: body.status, updated_at: new Date().toISOString() })
+      .update(patch)
       .eq('id', id)
-      .select('id,ref,status,total,created_at,updated_at');
+      .select('id,ref,status,carrier,tracking_no,eta,total,created_at,updated_at');
     if (updated.error) fail('database_unavailable', 503);
     const row = updated.data?.[0];
     if (!row) fail('not_found', 404);
     return Response.json({ ok: true, order: row });
+  }
+
+  async function trackOrder(request) {
+    const params = new URL(request.url).searchParams;
+    const ref = (params.get('ref') || '').trim().toUpperCase().replace(/^BLD-?/, '');
+    const phone = (params.get('phone') || '').replace(/[\s.-]/g, '');
+    if (!/^[A-HJ-NP-Z2-9]{5}$/.test(ref) || !/^(?:\+212|0)[5-7]\d{8}$/.test(phone)) fail('invalid_input', 400);
+
+    const found = rows(await db.from('orders')
+      .select('ref,status,items,subtotal,total,ship_method,carrier,tracking_no,eta,city,created_at,updated_at')
+      .eq('ref', 'BLD-' + ref)
+      .eq('phone', phone)
+      .limit(1));
+    const row = found?.[0];
+    if (!row) fail('not_found', 404);
+
+    return Response.json({
+      ok: true,
+      order: {
+        ref: row.ref,
+        status: row.status,
+        city: row.city,
+        items: (row.items || []).map(i => ({ name: i.name, size: i.size, qty: i.qty })),
+        subtotal: row.subtotal,
+        total: row.total,
+        shipMethod: row.ship_method,
+        carrier: row.carrier || '',
+        trackingNo: row.tracking_no || '',
+        eta: row.eta || '',
+        createdAt: row.created_at,
+        updatedAt: row.updated_at || null,
+      },
+    });
   }
 
   async function deleteOrder(ctx, id) {
@@ -253,6 +317,9 @@ export function application({ db, BackendError, env, requireUser }) {
 
     if (path === '/api/health' && request.method === 'GET') {
       return Response.json({ ok: true });
+    }
+    if (path === '/api/track' && request.method === 'GET') {
+      return trackOrder(request);
     }
     if (path === '/api/orders' && request.method === 'POST') {
       return createOrder(request);

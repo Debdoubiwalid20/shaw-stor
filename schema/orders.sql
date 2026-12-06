@@ -18,7 +18,10 @@ CREATE TABLE app.orders (
   total integer NOT NULL,
   status text NOT NULL DEFAULT 'pending',
   created_at timestamptz NOT NULL,
-  updated_at timestamptz
+  updated_at timestamptz,
+  carrier text,
+  tracking_no text,
+  eta text
 );
 CREATE INDEX orders_created_at_idx ON app.orders (created_at);
 CREATE INDEX orders_status_idx ON app.orders (status);

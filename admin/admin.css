@@ -184,6 +184,7 @@ button, input { font: inherit; color: inherit; }
 a.btn-acid { display: block; text-align: center; text-decoration: none; }
 
 .err { color: var(--blood); font-size: 12px; margin: 12px 0 0; }
+.d-hint { color: var(--bone-dim); font-size: 11px; line-height: 1.5; margin: 10px 0 0; }
 
 /* stats */
 .stats {
