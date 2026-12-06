@@ -2,7 +2,7 @@
   'use strict';
 
   const API = '/functions/v1/app/api/orders';
-  const TOKEN_KEY = 'bledard.admin.token';
+  const LOCK_KEY = 'bledard.admin.locked';
   const LABELS = { pending: 'EN ATTENTE', confirmed: 'CONFIRMÉE', shipped: 'EXPÉDIÉE', cancelled: 'ANNULÉE' };
 
   const $ = sel => document.querySelector(sel);
@@ -11,8 +11,6 @@
   const money = n => new Intl.NumberFormat('fr-FR').format(n) + ' DH';
 
   const state = { orders: [], counts: { pending: 0, confirmed: 0, shipped: 0, cancelled: 0 }, filter: '', query: '', busy: false };
-
-  function token() { return sessionStorage.getItem(TOKEN_KEY) || ''; }
 
   function toast(msg) {
     const el = document.createElement('div');
@@ -31,13 +29,13 @@
   async function api(path, options = {}) {
     const res = await fetch(API + path, {
       ...options,
-      headers: { 'content-type': 'application/json', 'x-admin-token': token(), ...(options.headers || {}) },
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json', ...(options.headers || {}) },
     });
     let data = null;
     try { data = await res.json(); } catch { /* non-JSON */ }
     if (res.status === 401) {
-      sessionStorage.removeItem(TOKEN_KEY);
-      showGate('Code refusé. Vérifie le code gérant.');
+      showGate('Connecte-toi avec ton compte Qoder pour ouvrir les commandes.');
       throw new Error('unauthorized');
     }
     if (!res.ok || !data || data.ok !== true) {
@@ -69,6 +67,7 @@
       const data = await api('');
       state.orders = data.orders;
       state.counts = data.counts;
+      sessionStorage.removeItem(LOCK_KEY);
       showApp();
       render();
     } catch (err) {
@@ -186,6 +185,7 @@
         <div class="d-actions" data-order="${esc(o.id)}">
           ${actions}
           <a class="btn-solid ghost" style="text-align:center;text-decoration:none" href="https://wa.me/?text=${encodeURIComponent('BLÉDARD ' + o.ref + ' — commande confirmée ✅ Livraison ' + shipLabel)}" target="_blank" rel="noopener">MESSAGE WHATSAPP (CONFIRMATION)</a>
+          <button class="btn-solid danger" data-del="1" style="background:none;color:var(--bone-dim);border:1px solid var(--line)">SUPPRIMER DÉFINITIVEMENT</button>
         </div>
       </div>`;
 
@@ -220,25 +220,25 @@
     }
   }
 
-  /* events */
-  $('#gateForm').addEventListener('submit', async e => {
-    e.preventDefault();
-    const btn = $('#gateBtn');
-    btn.disabled = true;
-    sessionStorage.setItem(TOKEN_KEY, $('#tokenInput').value.trim());
+  async function deleteOrder(orderId) {
+    if (state.busy) return;
+    if (!confirm('Supprimer définitivement cette commande ? Cette action est irréversible.')) return;
+    state.busy = true;
     try {
+      await api('/' + orderId, { method: 'DELETE' });
+      closeDrawer();
+      toast('Commande supprimée.');
       await load();
-      $('#tokenInput').value = '';
-      $('#gateErr').hidden = true;
     } catch (err) {
-      if (err.message !== 'unauthorized') showGate('Service momentanément indisponible. Réessaie.');
+      if (err.message !== 'unauthorized') banner('Suppression impossible. Réessaie.');
     } finally {
-      btn.disabled = false;
+      state.busy = false;
     }
-  });
+  }
 
+  /* events */
   $('#logoutBtn').addEventListener('click', () => {
-    sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.setItem(LOCK_KEY, '1');
     state.orders = [];
     closeDrawer();
     showGate('');
@@ -279,6 +279,12 @@
     if (btn) {
       const wrap = btn.closest('[data-order]');
       setStatus(wrap.dataset.order, btn.dataset.set);
+      return;
+    }
+    const del = e.target.closest('[data-del]');
+    if (del) {
+      const wrap = del.closest('[data-order]');
+      deleteOrder(wrap.dataset.order);
     }
   });
 
@@ -292,9 +298,11 @@
   }, 45000);
 
   /* boot */
-  if (token()) {
-    load().catch(() => {});
-  } else {
+  if (sessionStorage.getItem(LOCK_KEY)) {
     showGate('');
+  } else {
+    load().catch(err => {
+      if (err.message !== 'unauthorized') showGate('Service momentanément indisponible. Réessaie.');
+    });
   }
 })();

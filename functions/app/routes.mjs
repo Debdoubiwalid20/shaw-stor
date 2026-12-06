@@ -20,7 +20,7 @@ const REF_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-export function application({ db, BackendError, env }) {
+export function application({ db, BackendError, env, requireUser }) {
   const fail = (code, status) => { throw new BackendError(code, status); };
 
   const rows = result => {
@@ -38,10 +38,15 @@ export function application({ db, BackendError, env }) {
     return diff === 0;
   }
 
-  function requireAdmin(request) {
+  // Admin routes require a signed-in site visitor. If an ADMIN_TOKEN secret is
+  // configured later, the token becomes the stricter gate.
+  function requireAdmin(ctx) {
     const expected = env('ADMIN_TOKEN');
-    if (!expected) fail('service_not_configured', 503);
-    if (!safeEqual(request.headers.get('x-admin-token') || '', expected)) fail('unauthorized', 401);
+    if (expected) {
+      if (!safeEqual(ctx.request.headers.get('x-admin-token') || '', expected)) fail('unauthorized', 401);
+      return;
+    }
+    requireUser(ctx);
   }
 
   async function jsonBody(request) {
@@ -169,14 +174,12 @@ export function application({ db, BackendError, env }) {
       .select('id,ref,status,total,created_at');
 
     if (inserted.error) {
-      if (inserted.error.code === '23505') {
-        const existing = rows(await db.from('orders')
-          .select('id,ref,status,total,created_at')
-          .eq('idempotency_key', body.idempotencyKey)
-          .limit(1));
-        if (!existing?.length) fail('conflict', 409);
-        return Response.json({ ok: true, order: existing[0] });
-      }
+      // Retry of the same checkout: return the already-recorded order.
+      const existing = rows(await db.from('orders')
+        .select('id,ref,status,total,created_at')
+        .eq('idempotency_key', body.idempotencyKey)
+        .limit(1));
+      if (existing?.length) return Response.json({ ok: true, order: existing[0] });
       fail('database_unavailable', 503);
     }
     const row = inserted.data?.[0];
@@ -184,8 +187,9 @@ export function application({ db, BackendError, env }) {
     return Response.json({ ok: true, order: row }, { status: 201 });
   }
 
-  async function listOrders(request) {
-    requireAdmin(request);
+  async function listOrders(ctx) {
+    requireAdmin(ctx);
+    const request = ctx.request;
     const params = new URL(request.url).searchParams;
     const status = STATUSES.includes(params.get('status')) ? params.get('status') : null;
 
@@ -214,8 +218,9 @@ export function application({ db, BackendError, env }) {
     return counts.pending + counts.confirmed + counts.shipped + counts.cancelled;
   }
 
-  async function updateOrder(request, id) {
-    requireAdmin(request);
+  async function updateOrder(ctx, id) {
+    requireAdmin(ctx);
+    const request = ctx.request;
     if (!UUID_RE.test(id)) fail('not_found', 404);
     const body = await jsonBody(request);
     if (!STATUSES.includes(body?.status)) fail('invalid_input', 400);
@@ -228,6 +233,15 @@ export function application({ db, BackendError, env }) {
     const row = updated.data?.[0];
     if (!row) fail('not_found', 404);
     return Response.json({ ok: true, order: row });
+  }
+
+  async function deleteOrder(ctx, id) {
+    requireAdmin(ctx);
+    if (!UUID_RE.test(id)) fail('not_found', 404);
+    const deleted = await db.from('orders').delete().eq('id', id).select('id');
+    if (deleted.error) fail('database_unavailable', 503);
+    if (!deleted.data?.length) fail('not_found', 404);
+    return Response.json({ ok: true });
   }
 
   return async ctx => {
@@ -244,11 +258,14 @@ export function application({ db, BackendError, env }) {
       return createOrder(request);
     }
     if (path === '/api/orders' && request.method === 'GET') {
-      return listOrders(request);
+      return listOrders(ctx);
     }
     const one = path.match(/^\/api\/orders\/([0-9a-f-]{36})$/);
     if (one && request.method === 'PATCH') {
-      return updateOrder(request, one[1]);
+      return updateOrder(ctx, one[1]);
+    }
+    if (one && request.method === 'DELETE') {
+      return deleteOrder(ctx, one[1]);
     }
     fail('not_found', 404);
   };

@@ -1,9 +1,10 @@
-import { createDatabaseClient, createSiteContext, errorResponse, BackendError } from './_qoder/backend.mjs';
+import { createDatabaseClient, createSiteContext, requireUser, errorResponse, BackendError } from './_qoder/backend.mjs';
 import { application } from './routes.mjs';
 
 const handle = application({
   db: createDatabaseClient(),
   BackendError,
+  requireUser,
   env: name => Deno.env.get(name),
 });
 

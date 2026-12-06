@@ -181,6 +181,7 @@ button, input { font: inherit; color: inherit; }
 .btn-acid:hover { filter: brightness(1.05); transform: translate(-1px, -1px); box-shadow: 5px 5px 0 rgba(0, 0, 0, .45); }
 .btn-acid:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 rgba(0, 0, 0, .45); }
 .btn-acid[disabled] { opacity: .55; cursor: wait; transform: none; }
+a.btn-acid { display: block; text-align: center; text-decoration: none; }
 
 .err { color: var(--blood); font-size: 12px; margin: 12px 0 0; }
 

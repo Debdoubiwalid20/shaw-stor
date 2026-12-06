@@ -29,17 +29,13 @@
 <main class="adm-main">
 
   <section id="gate" class="gate">
-    <form id="gateForm" class="gate-card" autocomplete="off">
+    <div class="gate-card">
       <span class="stamp">ACCÈS RÉSERVÉ</span>
-      <h2>Code<br>gérant</h2>
-      <p>Entre le code d’accès du site pour consulter et confirmer les commandes.</p>
-      <label class="field">
-        <span>CODE D’ACCÈS</span>
-        <input id="tokenInput" type="password" autocomplete="current-password" required>
-      </label>
-      <button class="btn-acid" type="submit" id="gateBtn">ENTRER</button>
+      <h2>Espace<br>gérant</h2>
+      <p>Connecte-toi avec ton compte Qoder pour ouvrir le tableau des commandes.</p>
+      <a class="btn-acid" id="loginBtn" href="/__qoder_auth/start?return_path=%2Fadmin%2Findex.html">SE CONNECTER</a>
       <p id="gateErr" class="err" hidden></p>
-    </form>
+    </div>
   </section>
 
   <section id="app" hidden>
