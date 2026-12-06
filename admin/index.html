@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>BLÉDARD® — Gestion des commandes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23070808'/%3E%3Ctext x='32' y='45' font-size='34' font-family='Arial' font-weight='900' text-anchor='middle' fill='%23a9ff52'%3EB%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+
+<header class="adm-head">
+  <a class="brand" href="../" aria-label="Retour à la boutique">BLÉDARD<sup>®</sup></a>
+  <div class="head-mid">
+    <span class="kicker">ESPACE GÉRANT</span>
+    <h1>Commandes</h1>
+  </div>
+  <div class="head-act">
+    <button id="refreshBtn" class="ghost-btn" type="button" hidden>RAFRAÎCHIR</button>
+    <button id="logoutBtn" class="ghost-btn" type="button" hidden>QUITTER</button>
+  </div>
+</header>
+
+<main class="adm-main">
+
+  <section id="gate" class="gate">
+    <form id="gateForm" class="gate-card" autocomplete="off">
+      <span class="stamp">ACCÈS RÉSERVÉ</span>
+      <h2>Code<br>gérant</h2>
+      <p>Entre le code d’accès du site pour consulter et confirmer les commandes.</p>
+      <label class="field">
+        <span>CODE D’ACCÈS</span>
+        <input id="tokenInput" type="password" autocomplete="current-password" required>
+      </label>
+      <button class="btn-acid" type="submit" id="gateBtn">ENTRER</button>
+      <p id="gateErr" class="err" hidden></p>
+    </form>
+  </section>
+
+  <section id="app" hidden>
+    <div class="stats">
+      <article class="stat"><span>NOUVELLES</span><b id="stPending">—</b></article>
+      <article class="stat"><span>CONFIRMÉES</span><b id="stConfirmed">—</b></article>
+      <article class="stat"><span>EXPÉDIÉES</span><b id="stShipped">—</b></article>
+      <article class="stat acid"><span>CA CONFIRMÉ</span><b id="stRevenue">—</b></article>
+    </div>
+
+    <div id="banner" class="banner" hidden role="alert"></div>
+
+    <div class="bar">
+      <div class="chips" id="chips" role="group" aria-label="Filtrer par statut">
+        <button class="chip on" type="button" data-status="">TOUTES <i>0</i></button>
+        <button class="chip" type="button" data-status="pending">EN ATTENTE <i>0</i></button>
+        <button class="chip" type="button" data-status="confirmed">CONFIRMÉES <i>0</i></button>
+        <button class="chip" type="button" data-status="shipped">EXPÉDIÉES <i>0</i></button>
+        <button class="chip" type="button" data-status="cancelled">ANNULÉES <i>0</i></button>
+      </div>
+      <input id="search" type="search" placeholder="RECHERCHER — RÉF, NOM, VILLE, TÉL" aria-label="Rechercher une commande">
+    </div>
+
+    <div id="list" class="list" aria-live="polite"></div>
+    <p id="empty" class="empty" hidden>Aucune commande ici pour l’instant.<br>Les achats de la boutique apparaîtront en direct sur ce tableau.</p>
+  </section>
+
+</main>
+
+<aside id="drawer" class="drawer" hidden aria-label="Détail de la commande">
+  <div class="drawer-card">
+    <button id="drawerClose" class="x" type="button" aria-label="Fermer">×</button>
+    <div id="drawerBody"></div>
+  </div>
+</aside>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

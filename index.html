@@ -322,6 +322,7 @@
         <a href="#faq">GUIDE DES TAILLES</a>
         <a href="#faq">PAIEMENT</a>
         <a href="#faq">CONTACT</a>
+        <a class="foot-admin" href="admin/">ESPACE GÉRANT →</a>
       </nav>
       <div class="foot-col">
         <h4>PAIEMENT</h4>
@@ -515,6 +516,7 @@
         <section class="co-pane" data-pane="3" hidden>
           <h3 class="co-h3">Vérifie et valide</h3>
           <div class="co-review" id="coReview"></div>
+          <p class="co-submit-err" id="coSubmitErr" hidden></p>
           <p class="co-fine">En confirmant, tu acceptes les conditions de cette démo. Tu seras contacté(e) par téléphone ou WhatsApp pour confirmer la livraison.</p>
         </section>
       </div>
@@ -550,7 +552,8 @@
       <button class="btn btn-ghost" id="coWhats"><svg class="ic"><use href="#i-whats"/></svg> CONFIRMATION WHATSAPP</button>
       <button class="btn btn-acid" id="coDone">CONTINUER LE SHOP</button>
     </div>
-    <p class="co-fine">Démo — aucune commande réelle, aucun paiement traité.</p>
+    <p class="co-demo-note" id="coDemoNote" hidden>Version démo statique — cette commande n’a pas été enregistrée. Passe par le site principal pour commander.</p>
+    <p class="co-fine">Démo — paiement à la livraison uniquement, aucune carte n’est débitée.</p>
   </div>
 </dialog>
 

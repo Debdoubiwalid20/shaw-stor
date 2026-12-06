@@ -538,22 +538,35 @@
     if (co.step === 3) $('#coNext').textContent = `CONFIRMER — ${money(sub - disc + ship)}`;
   }
 
+  let idemKey = null;
+  let orderBusy = false;
+
+  function newIdemKey() {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    const b = crypto.getRandomValues(new Uint8Array(16));
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    const h = [...b].map(x => x.toString(16).padStart(2, '0')).join('');
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+  }
+
   function openCheckout() {
     if (!store.cart.length) { toast('Ton sac est vide.'); return; }
     closeDrawers();
     $('#coShell').hidden = false;
     $('#coSuccess').hidden = true;
+    $('#coSubmitErr').hidden = true;
+    $('#coDemoNote').hidden = true;
+    if (!idemKey) idemKey = newIdemKey();
     showStep(1);
     updateCoSummary();
     if (!coModal.open) coModal.showModal();
     syncLock();
   }
 
-  function placeOrder() {
+  function finishOrder(orderNo, total, demo) {
     const pay = $('input[name="coPay"]:checked').value;
     const ship = $('input[name="coShip"]:checked').value;
-    const total = subtotal() - discount() + shippingCost(ship);
-    const orderNo = 'BLD-' + Math.floor(10000 + Math.random() * 90000);
 
     const eta = new Date();
     eta.setDate(eta.getDate() + (ship === 'express' ? 1 : 2));
@@ -563,6 +576,7 @@
     $('#coEta').textContent = etaLabel;
     $('#coPayLabel').textContent = pay === 'cod' ? 'À LA LIVRAISON' : 'CARTE (DÉMO)';
     $('#coSuccessTotal').textContent = money(total);
+    $('#coDemoNote').hidden = !demo;
 
     $('#coShell').hidden = true;
     $('#coSuccess').hidden = false;
@@ -570,9 +584,64 @@
 
     store.cart = [];
     store.promo = null;
+    idemKey = null;
     save('bledard.cart', store.cart);
     updateCounts();
     renderCart();
+  }
+
+  async function placeOrder() {
+    if (orderBusy) return;
+    const pay = $('input[name="coPay"]:checked').value;
+    const ship = $('input[name="coShip"]:checked').value;
+    const localTotal = subtotal() - discount() + shippingCost(ship);
+    if (!idemKey) idemKey = newIdemKey();
+
+    const payload = {
+      idempotencyKey: idemKey,
+      customerName: $('#coName').value.trim(),
+      phone: $('#coPhone').value.trim(),
+      email: $('#coEmail').value.trim(),
+      city: $('#coCity').value.trim(),
+      address: $('#coAddress').value.trim(),
+      note: $('#coNote').value.trim(),
+      items: store.cart.map(l => ({ id: l.id, size: l.size, qty: l.qty })),
+      promo: store.promo ? store.promo.code : null,
+      shipMethod: ship === 'express' ? 'express' : 'standard',
+      payMethod: pay,
+    };
+
+    const btn = $('#coNext');
+    const label = btn.textContent;
+    orderBusy = true;
+    btn.disabled = true;
+    btn.textContent = 'ENVOI…';
+    $('#coSubmitErr').hidden = true;
+
+    try {
+      const res = await fetch('/functions/v1/app/api/orders', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      let data = null;
+      try { data = await res.json(); } catch { /* handled below */ }
+      if (!res.ok || !data?.ok || !data.order?.ref) throw new Error(data?.error || 'order_failed');
+      finishOrder(data.order.ref, data.order.total ?? localTotal, false);
+    } catch {
+      const staticHost = /\.github\.io$/i.test(location.hostname) || location.protocol === 'file:';
+      if (staticHost) {
+        finishOrder('BLD-' + Math.floor(10000 + Math.random() * 90000), localTotal, true);
+      } else {
+        $('#coSubmitErr').textContent = 'Impossible d’enregistrer la commande. Vérifie ta connexion puis réessaie — ton sac est gardé.';
+        $('#coSubmitErr').hidden = false;
+        btn.disabled = false;
+        btn.textContent = label;
+      }
+    } finally {
+      orderBusy = false;
+      btn.disabled = false;
+    }
   }
 
   $('#coNext').addEventListener('click', () => {
@@ -594,6 +663,8 @@
   coModal.addEventListener('close', () => {
     $('#coShell').hidden = false;
     $('#coSuccess').hidden = true;
+    $('#coSubmitErr').hidden = true;
+    $('#coDemoNote').hidden = true;
     showStep(1);
     syncLock();
   });
